@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx task-master:*)",
+      "Bash(echo $ANTHROPIC_API_KEY)",
+      "Bash(if [ -n \"$ANTHROPIC_API_KEY\" ])",
+      "Bash(then echo \"ANTHROPIC_API_KEY=\"\"$ANTHROPIC_API_KEY\"\"\")",
+      "Bash(else echo \"No API key found in environment\")",
+      "Bash(fi)",
+      "Bash(xargs -I {} sh -c 'echo \"\"\"\"=== {} ===\"\"\"\" && grep -i \"\"\"\"ANTHROPIC\"\"\"\" {} 2>/dev/null | head -1')",
+      "Bash(python3:*)",
+      "Bash(source venv/bin/activate)",
+      "Bash(pip install:*)",
+      "Bash(python:*)",
+      "Bash(python -c:*)",
+      "Bash(pytest:*)",
+      "Bash(curl:*)",
+      "Bash(npx create-vite@latest frontend -- --template react-ts)",
+      "Bash(npm install:*)",
+      "Bash(npx tailwindcss:*)",
+      "Bash(./node_modules/.bin/tailwindcss:*)",
+      "Bash(npm run build:*)",
+      "Bash(npm run dev)",
+      "Bash(npm uninstall:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

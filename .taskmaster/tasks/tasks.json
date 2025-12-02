@@ -1,0 +1,382 @@
+{
+  "master": {
+    "tasks": [
+      {
+        "id": 1,
+        "title": "Setup Development Environment",
+        "description": "Configure Python virtual environment and install all required libraries for the project",
+        "details": "Create a Python 3.10+ virtual environment and install the necessary libraries including opencv-python, mediapipe, librosa, numpy, tensorflow-lite, torch, torchaudio, and soundfile. Initialize Git repository with the specified folder structure:\n```\nmvp-engagement/\n├── data/\n│   ├── raw/          # Original videos, audio\n│   ├── processed/    # Preprocessed data\n│   └── pretrained/   # Pre-trained models\n├── models/\n├── src/\n│   ├── face_module.py\n│   ├── audio_module.py\n│   ├── fusion.py\n│   └── main.py\n├── notebooks/\n└── requirements.txt\n```\nCreate requirements.txt with all dependencies and their versions.",
+        "testStrategy": "Verify environment by running a simple test script that imports all required libraries. Ensure Git repository is properly initialized with the correct folder structure. Check Python version is 3.10+.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 2,
+        "title": "Collect Test Data",
+        "description": "Gather test videos and audio samples for development and testing",
+        "details": "Collect 5-10 test videos (1-5 minutes each) showing various engagement levels (focused, distracted, sleepy). Download lecture voice samples from ESC-50 dataset. Collect background noise samples (cafe, street, office). Organize all data in the data/raw directory. Document metadata for each sample including duration, content type, and expected engagement level.",
+        "testStrategy": "Verify data integrity by checking file formats, durations, and playability. Ensure sufficient variety in engagement levels and audio types. Confirm all files are properly organized in the data/raw directory.",
+        "priority": "high",
+        "dependencies": [
+          1
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 3,
+        "title": "Download Pre-trained Models",
+        "description": "Obtain and verify pre-trained models for face detection and audio classification",
+        "details": "Download MediaPipe Face Detection model (will be automatically downloaded when imported). Download YAMNet or a lightweight audio classification model for audio event detection. Explore DAiSEE dataset for future reference. Store all downloaded models in the data/pretrained directory with proper versioning and documentation.",
+        "testStrategy": "Verify models can be loaded without errors. Run basic inference tests to ensure models produce expected outputs. Document model versions, sources, and license information.",
+        "priority": "high",
+        "dependencies": [
+          1
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 4,
+        "title": "Implement Face Detection Module",
+        "description": "Develop a module to detect faces in video frames and extract relevant features",
+        "details": "Create src/face_module.py implementing the FaceEngagementAnalyzer class. Use MediaPipe Face Detection to detect faces in video frames. Extract features including bounding box coordinates, detection confidence, and landmarks. Process videos frame by frame with proper error handling. Implement frame skipping for performance optimization if needed. Return structured results with frame number, timestamp, confidence, and bounding box information.\n\n```python\n# src/face_module.py\nimport cv2\nimport mediapipe as mp\nimport numpy as np\n\nclass FaceEngagementAnalyzer:\n    def __init__(self):\n        self.mp_face = mp.solutions.face_detection\n        self.face_detector = self.mp_face.FaceDetection(min_detection_confidence=0.5)\n    \n    def process_video(self, video_path):\n        \"\"\"Process video and extract face features frame by frame\"\"\"\n        cap = cv2.VideoCapture(video_path)\n        fps = cap.get(cv2.CAP_PROP_FPS)\n        results = []\n        frame_count = 0\n        \n        while cap.isOpened():\n            ret, frame = cap.read()\n            if not ret:\n                break\n            \n            # Face detection\n            rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)\n            detections = self.face_detector.process(rgb_frame)\n            \n            # Feature extraction\n            if detections.detections:\n                for detection in detections.detections:\n                    bbox = detection.location_data.relative_bounding_box\n                    h, w, _ = frame.shape\n                    x, y = int(bbox.xmin * w), int(bbox.ymin * h)\n                    width, height = int(bbox.width * w), int(bbox.height * h)\n                    \n                    results.append({\n                        'frame': frame_count,\n                        'timestamp': frame_count / fps,\n                        'confidence': float(detection.score[0]),\n                        'bbox': [x, y, width, height]\n                    })\n            \n            frame_count += 1\n        \n        cap.release()\n        return results\n```",
+        "testStrategy": "Test with 5 sample videos. Measure detection rate (recall) and false positives. Verify processing speed (aim for 10+ FPS on PC). Visualize detected faces with bounding boxes to confirm accuracy. Test edge cases like extreme angles and partially occluded faces.",
+        "priority": "high",
+        "dependencies": [
+          1,
+          2,
+          3
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 5,
+        "title": "Implement Logging System",
+        "description": "Create a logging system to record face detection results and metrics",
+        "details": "Implement a logging system that saves detection results in JSON format. Include timestamps, frame numbers, confidence scores, and bounding box coordinates. Create functions to save and load logs. Implement session-based logging with unique identifiers. Add functionality to visualize logs (optional). Example implementation:\n\n```python\n# Add to face_module.py or create utils.py\nimport json\nimport os\nfrom datetime import datetime\n\ndef save_detection_log(results, video_path, output_dir='logs'):\n    \"\"\"Save face detection results to JSON log file\"\"\"\n    os.makedirs(output_dir, exist_ok=True)\n    \n    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')\n    video_name = os.path.basename(video_path).split('.')[0]\n    log_file = f\"{output_dir}/{video_name}_{timestamp}.json\"\n    \n    log_data = {\n        'video_path': video_path,\n        'analysis_time': timestamp,\n        'total_frames': max([r['frame'] for r in results]) + 1 if results else 0,\n        'detection_count': len(results),\n        'results': results\n    }\n    \n    with open(log_file, 'w') as f:\n        json.dump(log_data, f, indent=2)\n    \n    return log_file\n```",
+        "testStrategy": "Verify logs are correctly saved and formatted. Check all required fields are present. Test log loading functionality. Ensure logs are human-readable and properly organized. Verify unique session IDs are generated correctly.",
+        "priority": "medium",
+        "dependencies": [
+          4
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 6,
+        "title": "Implement Audio Preprocessing Module",
+        "description": "Develop module to preprocess audio and extract Mel-Spectrogram features",
+        "details": "Create src/audio_module.py with AudioEnvironmentAnalyzer class. Implement functions to load audio files and extract Mel-Spectrogram features. Segment audio into fixed-length chunks (e.g., 2 seconds). Apply appropriate preprocessing including resampling, normalization, and feature extraction. Example implementation:\n\n```python\n# src/audio_module.py\nimport librosa\nimport numpy as np\n\nclass AudioEnvironmentAnalyzer:\n    def __init__(self, sr=16000, n_mels=64, segment_length=2):\n        self.sr = sr  # Sample rate\n        self.n_mels = n_mels  # Number of Mel bands\n        self.segment_length = segment_length  # Segment length in seconds\n    \n    def extract_mel_spectrogram(self, audio_path):\n        \"\"\"Extract Mel-Spectrogram features from audio file\"\"\"\n        # Load audio file\n        y, sr = librosa.load(audio_path, sr=self.sr)\n        \n        # Segment audio into chunks\n        hop_length = self.sr * self.segment_length\n        segments = []\n        timestamps = []\n        \n        for i in range(0, len(y), hop_length):\n            segment = y[i:i+hop_length]\n            if len(segment) == hop_length:  # Only use complete segments\n                # Extract Mel-Spectrogram\n                mel_spec = librosa.feature.melspectrogram(\n                    y=segment, sr=sr, n_mels=self.n_mels\n                )\n                # Convert to dB scale\n                mel_spec_db = librosa.power_to_db(mel_spec, ref=np.max)\n                segments.append(mel_spec_db)\n                timestamps.append(i / sr)  # Time in seconds\n        \n        return np.array(segments), timestamps\n```",
+        "testStrategy": "Test with various audio files (speech, noise, music). Verify Mel-Spectrogram dimensions and values are as expected. Check segmentation works correctly with different audio lengths. Measure processing time for typical audio files.",
+        "priority": "high",
+        "dependencies": [
+          1,
+          2,
+          3
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 7,
+        "title": "Implement Audio Classification Module",
+        "description": "Develop module to classify audio segments using pre-trained models",
+        "details": "Extend src/audio_module.py with AudioClassifier class. Implement YAMNet or a lightweight CNN model for audio classification. Create functions to classify audio segments as speech, noise, music, etc. Map classification results to engagement relevance scores. Example implementation:\n\n```python\n# Add to src/audio_module.py\nimport tensorflow as tf\nimport tensorflow_hub as hub\n\nclass AudioClassifier:\n    def __init__(self, model_path='https://tfhub.dev/google/yamnet/1'):\n        self.model = hub.load(model_path)\n        # YAMNet class names\n        self.class_names = self._load_class_names()\n    \n    def _load_class_names(self):\n        \"\"\"Load YAMNet class names\"\"\"\n        class_map_path = tf.keras.utils.get_file('yamnet_class_map.csv',\n                                               'https://raw.githubusercontent.com/tensorflow/models/master/research/audioset/yamnet/yamnet_class_map.csv')\n        class_names = []\n        with open(class_map_path) as f:\n            for row in f:\n                class_names.append(row.strip().split(',')[2])\n        return class_names\n    \n    def classify(self, audio_path):\n        \"\"\"Classify audio file using YAMNet\"\"\"\n        # Load audio\n        y, sr = librosa.load(audio_path, sr=16000, mono=True)\n        \n        # Run inference\n        scores, embeddings, spectrogram = self.model(y)\n        scores = scores.numpy()\n        \n        # Get top 5 predictions for the entire audio\n        top_indices = np.argsort(np.mean(scores, axis=0))[-5:]\n        top_classes = [(self.class_names[i], float(np.mean(scores, axis=0)[i])) \n                      for i in top_indices[::-1]]\n        \n        # Get per-segment predictions\n        segment_results = []\n        for i in range(scores.shape[0]):\n            segment_top_idx = np.argmax(scores[i])\n            segment_results.append({\n                'timestamp': i * 0.48,  # YAMNet uses ~0.48s segments\n                'class': self.class_names[segment_top_idx],\n                'score': float(scores[i][segment_top_idx])\n            })\n        \n        return {\n            'top_classes': top_classes,\n            'segment_results': segment_results\n        }\n```",
+        "testStrategy": "Test with 20-30 audio samples. Measure classification accuracy for speech vs. non-speech (aim for ≥75%). Verify inference time (aim for 1-2 seconds per 10 seconds of audio). Test with various audio types and quality levels. Create a confusion matrix for main audio classes.",
+        "priority": "high",
+        "dependencies": [
+          6
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 8,
+        "title": "Implement Engagement Scoring for Face Module",
+        "description": "Develop a rule-based system to calculate engagement scores from face detection results",
+        "details": "Create functions to calculate engagement scores based on face detection results. Use metrics like detection confidence, face presence consistency, and face position stability. Implement a simple rule-based scoring system as follows:\n\n```python\n# Add to face_module.py\ndef calculate_face_engagement(face_results, window_size=30):\n    \"\"\"Calculate engagement score based on face detection results\"\"\"\n    if not face_results:\n        return 0.0  # No face detected\n    \n    # Get all frames where faces were detected\n    detected_frames = set([r['frame'] for r in face_results])\n    \n    # Get total number of frames from the last frame with detection\n    total_frames = max(detected_frames) + 1\n    \n    # Calculate detection rate (percentage of frames with face detected)\n    detection_rate = len(detected_frames) / total_frames\n    \n    # Calculate average confidence\n    avg_confidence = sum([r['confidence'] for r in face_results]) / len(face_results)\n    \n    # Calculate face stability (lower variance in position = more stable)\n    if len(face_results) > 1:\n        # Extract center points of bounding boxes\n        centers = [(r['bbox'][0] + r['bbox'][2]/2, r['bbox'][1] + r['bbox'][3]/2) \n                  for r in face_results]\n        # Calculate variance of center positions\n        var_x = np.var([c[0] for c in centers])\n        var_y = np.var([c[1] for c in centers])\n        # Normalize variance (lower is better)\n        stability = 1.0 - min(1.0, (var_x + var_y) / 10000)\n    else:\n        stability = 1.0\n    \n    # Calculate final engagement score (weighted average)\n    weights = {'detection_rate': 0.5, 'confidence': 0.3, 'stability': 0.2}\n    engagement_score = (weights['detection_rate'] * detection_rate +\n                        weights['confidence'] * avg_confidence +\n                        weights['stability'] * stability)\n    \n    return min(1.0, max(0.0, engagement_score))\n```",
+        "testStrategy": "Test with various face detection scenarios (consistent detection, intermittent detection, no detection). Verify scores align with expected engagement levels. Test edge cases like brief disappearances and reappearances. Validate score ranges (0.0-1.0) are maintained.",
+        "priority": "medium",
+        "dependencies": [
+          4,
+          5
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 9,
+        "title": "Implement Engagement Scoring for Audio Module",
+        "description": "Develop a system to map audio classification results to engagement relevance scores",
+        "details": "Create functions to convert audio classification results to engagement scores. Define rules for how different audio classes affect engagement (e.g., speech is relevant, noise is distracting). Implement scoring logic as follows:\n\n```python\n# Add to audio_module.py\ndef map_audio_to_engagement(classification_results):\n    \"\"\"Map audio classification results to engagement scores\"\"\"\n    # Define engagement relevance for different audio classes\n    relevance_map = {\n        # Speech-related classes (high relevance)\n        'Speech': 0.9,\n        'Male speech': 0.9,\n        'Female speech': 0.9,\n        'Conversation': 0.8,\n        'Narration': 0.9,\n        'Lecture': 1.0,\n        \n        # Potentially distracting sounds (low relevance)\n        'Music': 0.3,\n        'Singing': 0.4,\n        'Vehicle': 0.2,\n        'Traffic noise': 0.1,\n        'Mechanical fan': 0.3,\n        'Keyboard typing': 0.6,  # Could be note-taking\n        \n        # Default for unknown classes\n        'default': 0.5\n    }\n    \n    # Get top classes from classification results\n    top_classes = classification_results['top_classes']\n    \n    # Calculate weighted relevance score\n    total_score = 0\n    total_weight = 0\n    \n    for class_name, confidence in top_classes:\n        relevance = relevance_map.get(class_name, relevance_map['default'])\n        total_score += relevance * confidence\n        total_weight += confidence\n    \n    if total_weight > 0:\n        engagement_score = total_score / total_weight\n    else:\n        engagement_score = 0.5  # Default score if no classes detected\n    \n    return min(1.0, max(0.0, engagement_score))\n```",
+        "testStrategy": "Test with various audio classification results. Verify speech-related audio gets high engagement scores. Test with distracting sounds to ensure lower scores. Validate score ranges (0.0-1.0) are maintained. Test with mixed audio containing both relevant and irrelevant sounds.",
+        "priority": "medium",
+        "dependencies": [
+          7
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 10,
+        "title": "Implement Multimodal Fusion Module",
+        "description": "Develop a module to combine face and audio engagement scores into a unified engagement metric",
+        "details": "Create src/fusion.py with MultimodalFusion class. Implement late fusion strategy using weighted averaging of face and audio scores. Define engagement level categories based on fused scores. Example implementation:\n\n```python\n# src/fusion.py\nclass MultimodalFusion:\n    def __init__(self, weights=None):\n        # Default weights for face and audio modalities\n        self.weights = weights or {'face': 0.6, 'audio': 0.4}\n    \n    def fuse(self, face_score, audio_score):\n        \"\"\"Fuse face and audio engagement scores\"\"\"\n        # Validate inputs\n        if not (0 <= face_score <= 1) or not (0 <= audio_score <= 1):\n            raise ValueError(\"Scores must be between 0 and 1\")\n        \n        # Apply weighted average fusion\n        fused_score = (self.weights['face'] * face_score + \n                      self.weights['audio'] * audio_score)\n        \n        # Map to engagement levels\n        if fused_score > 0.75:\n            engagement_level = \"매우높음\"  # Very high\n        elif fused_score > 0.5:\n            engagement_level = \"보통\"  # Medium\n        elif fused_score > 0.25:\n            engagement_level = \"낮음\"  # Low\n        else:\n            engagement_level = \"매우낮음\"  # Very low\n        \n        return {\n            'engagement_level': engagement_level,\n            'fused_score': fused_score,\n            'face_score': face_score,\n            'audio_score': audio_score\n        }\n```",
+        "testStrategy": "Test with various combinations of face and audio scores. Verify fusion logic produces expected results. Test edge cases (0,0), (1,1), (0,1), (1,0). Ensure engagement levels are correctly assigned based on score thresholds. Validate weights sum to 1.0.",
+        "priority": "medium",
+        "dependencies": [
+          8,
+          9
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 11,
+        "title": "Implement Main Analysis Pipeline",
+        "description": "Develop the main script that orchestrates the entire analysis process",
+        "details": "Create src/main.py to integrate all modules into a complete pipeline. Implement functions to process video and audio files, calculate engagement scores, and generate reports. Example implementation:\n\n```python\n# src/main.py\nimport os\nimport json\nfrom datetime import datetime\n\nfrom face_module import FaceEngagementAnalyzer, calculate_face_engagement\nfrom audio_module import AudioEnvironmentAnalyzer, AudioClassifier, map_audio_to_engagement\nfrom fusion import MultimodalFusion\n\ndef analyze_learning_session(video_path, audio_path=None, output_dir='results'):\n    \"\"\"Analyze a learning session using video and optional audio\"\"\"\n    # Create output directory\n    os.makedirs(output_dir, exist_ok=True)\n    \n    # 1. Face analysis\n    print(f\"Processing video: {video_path}\")\n    face_analyzer = FaceEngagementAnalyzer()\n    face_results = face_analyzer.process_video(video_path)\n    face_score = calculate_face_engagement(face_results)\n    print(f\"Face engagement score: {face_score:.2f}\")\n    \n    # 2. Audio analysis (if provided)\n    if audio_path:\n        print(f\"Processing audio: {audio_path}\")\n        audio_classifier = AudioClassifier()\n        audio_results = audio_classifier.classify(audio_path)\n        audio_score = map_audio_to_engagement(audio_results)\n        print(f\"Audio engagement score: {audio_score:.2f}\")\n    else:\n        print(\"No audio provided, using default audio score\")\n        audio_score = 0.5  # Default score\n        audio_results = None\n    \n    # 3. Fusion\n    fusion = MultimodalFusion()\n    engagement_result = fusion.fuse(face_score, audio_score)\n    print(f\"Overall engagement: {engagement_result['engagement_level']} ({engagement_result['fused_score']:.2f})\")\n    \n    # 4. Generate report\n    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')\n    video_name = os.path.basename(video_path).split('.')[0]\n    report_file = f\"{output_dir}/{video_name}_{timestamp}_report.json\"\n    \n    report = {\n        'video_path': video_path,\n        'audio_path': audio_path,\n        'analysis_time': timestamp,\n        'engagement_result': engagement_result,\n        'face_detection_count': len(face_results),\n        'face_results': face_results[:10],  # Include only first 10 for brevity\n        'audio_results': audio_results['top_classes'] if audio_results else None\n    }\n    \n    with open(report_file, 'w') as f:\n        json.dump(report, f, indent=2)\n    \n    print(f\"Report saved to: {report_file}\")\n    return report\n\ndef main():\n    \"\"\"Command-line interface\"\"\"\n    import argparse\n    parser = argparse.ArgumentParser(description='Analyze learning engagement from video/audio')\n    parser.add_argument('--video', required=True, help='Path to video file')\n    parser.add_argument('--audio', help='Path to audio file (optional)')\n    parser.add_argument('--output', default='results', help='Output directory')\n    \n    args = parser.parse_args()\n    analyze_learning_session(args.video, args.audio, args.output)\n\nif __name__ == '__main__':\n    main()\n```",
+        "testStrategy": "Test end-to-end pipeline with 5 test videos. Verify all components are correctly integrated. Check error handling for missing files or processing failures. Validate report format and content. Test command-line interface with various arguments.",
+        "priority": "high",
+        "dependencies": [
+          8,
+          9,
+          10
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 12,
+        "title": "Implement REST API",
+        "description": "Develop a lightweight REST API to expose the engagement analysis functionality",
+        "details": "Create src/api.py using Flask to implement a REST API. Create endpoints for health check and engagement analysis. Handle file uploads or paths. Return JSON responses with engagement results. Example implementation:\n\n```python\n# src/api.py\nfrom flask import Flask, request, jsonify\nimport os\nimport tempfile\nfrom main import analyze_learning_session\n\napp = Flask(__name__)\n\n@app.route('/health', methods=['GET'])\ndef health_check():\n    \"\"\"Health check endpoint\"\"\"\n    return jsonify({'status': 'ok'}), 200\n\n@app.route('/analyze', methods=['POST'])\ndef analyze():\n    \"\"\"Analyze video/audio for engagement\"\"\"\n    # Check if JSON data is provided\n    if request.is_json:\n        data = request.json\n        video_path = data.get('video_path')\n        audio_path = data.get('audio_path')\n        \n        # Validate paths\n        if not video_path or not os.path.exists(video_path):\n            return jsonify({'error': 'Invalid or missing video path'}), 400\n        if audio_path and not os.path.exists(audio_path):\n            return jsonify({'error': 'Invalid audio path'}), 400\n        \n        # Process the files\n        try:\n            result = analyze_learning_session(video_path, audio_path)\n            return jsonify(result), 200\n        except Exception as e:\n            return jsonify({'error': str(e)}), 500\n    \n    # Handle file uploads\n    elif 'video' in request.files:\n        video_file = request.files['video']\n        audio_file = request.files.get('audio')  # Optional\n        \n        # Create temporary files\n        temp_dir = tempfile.mkdtemp()\n        video_path = os.path.join(temp_dir, 'video.mp4')\n        video_file.save(video_path)\n        \n        audio_path = None\n        if audio_file:\n            audio_path = os.path.join(temp_dir, 'audio.wav')\n            audio_file.save(audio_path)\n        \n        # Process the files\n        try:\n            result = analyze_learning_session(video_path, audio_path)\n            # Clean up temporary files\n            os.remove(video_path)\n            if audio_path:\n                os.remove(audio_path)\n            os.rmdir(temp_dir)\n            return jsonify(result), 200\n        except Exception as e:\n            return jsonify({'error': str(e)}), 500\n    \n    return jsonify({'error': 'No video provided'}), 400\n\nif __name__ == '__main__':\n    app.run(host='0.0.0.0', port=5000, debug=False)\n```",
+        "testStrategy": "Test API endpoints using curl or Postman. Verify correct responses for valid requests. Test error handling for invalid inputs. Measure response times for typical requests. Test file upload functionality. Verify JSON responses are properly formatted.",
+        "priority": "medium",
+        "dependencies": [
+          11
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 13,
+        "title": "Implement Unit Tests",
+        "description": "Develop unit tests for all core modules to ensure functionality and prevent regressions",
+        "details": "Create tests directory with unit tests for face_module.py, audio_module.py, and fusion.py. Implement tests for key functions in each module. Use pytest or unittest framework. Example implementation:\n\n```python\n# tests/test_face_module.py\nimport unittest\nimport os\nimport sys\nsys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n\nfrom src.face_module import FaceEngagementAnalyzer, calculate_face_engagement\n\nclass TestFaceModule(unittest.TestCase):\n    def setUp(self):\n        self.analyzer = FaceEngagementAnalyzer()\n        self.test_video = 'data/raw/test_video.mp4'  # Ensure this exists\n    \n    def test_process_video(self):\n        \"\"\"Test video processing functionality\"\"\"\n        if not os.path.exists(self.test_video):\n            self.skipTest(f\"Test video not found: {self.test_video}\")\n        \n        results = self.analyzer.process_video(self.test_video)\n        self.assertIsInstance(results, list)\n        if results:  # If faces were detected\n            self.assertIn('frame', results[0])\n            self.assertIn('confidence', results[0])\n            self.assertIn('bbox', results[0])\n    \n    def test_calculate_engagement(self):\n        \"\"\"Test engagement calculation\"\"\"\n        # Test with empty results\n        score = calculate_face_engagement([])\n        self.assertEqual(score, 0.0)\n        \n        # Test with mock results\n        mock_results = [\n            {'frame': 0, 'confidence': 0.9, 'bbox': [100, 100, 200, 200]},\n            {'frame': 1, 'confidence': 0.8, 'bbox': [105, 105, 200, 200]},\n            {'frame': 2, 'confidence': 0.7, 'bbox': [110, 110, 200, 200]}\n        ]\n        score = calculate_face_engagement(mock_results)\n        self.assertGreater(score, 0.0)\n        self.assertLessEqual(score, 1.0)\n\n# Similar tests for audio_module.py and fusion.py\n```",
+        "testStrategy": "Run all unit tests and verify they pass. Measure code coverage (aim for >70%). Test with both valid and invalid inputs. Verify edge cases are handled correctly. Ensure tests are independent and don't rely on external resources when possible.",
+        "priority": "medium",
+        "dependencies": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 14,
+        "title": "Create Documentation",
+        "description": "Develop comprehensive documentation for the project including setup, usage, and API reference",
+        "details": "Create README.md with project overview, installation instructions, and usage examples. Document API endpoints and parameters. Create example scripts for common use cases. Include troubleshooting section. Example README structure:\n\n```markdown\n# Learning Engagement Detection MVP\n\nA Python-based system for analyzing engagement levels in learning sessions using face detection and audio analysis.\n\n## Installation\n\n```bash\n# Clone the repository\ngit clone https://github.com/yourusername/mvp-engagement.git\ncd mvp-engagement\n\n# Create virtual environment\npython -m venv venv\nsource venv/bin/activate  # On Windows: venv\\Scripts\\activate\n\n# Install dependencies\npip install -r requirements.txt\n```\n\n## Usage\n\n### Command Line Interface\n\n```bash\npython src/main.py --video path/to/video.mp4 --audio path/to/audio.wav\n```\n\n### REST API\n\nStart the API server:\n\n```bash\npython src/api.py\n```\n\nMake requests:\n\n```bash\n# Using file paths\ncurl -X POST http://localhost:5000/analyze \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"video_path\": \"data/raw/test.mp4\", \"audio_path\": \"data/raw/test.wav\"}'\n\n# Using file uploads\ncurl -X POST http://localhost:5000/analyze \\\n  -F \"video=@path/to/video.mp4\" \\\n  -F \"audio=@path/to/audio.wav\"\n```\n\n## API Reference\n\n### POST /analyze\n\nAnalyzes a video and optional audio file for engagement levels.\n\n**Request:**\n- JSON body with `video_path` and optional `audio_path`, OR\n- Multipart form with `video` file and optional `audio` file\n\n**Response:**\n```json\n{\n  \"engagement_result\": {\n    \"engagement_level\": \"보통\",\n    \"fused_score\": 0.65,\n    \"face_score\": 0.7,\n    \"audio_score\": 0.58\n  },\n  \"analysis_time\": \"20231110_152233\"\n}\n```\n\n## Architecture\n\n[Include a brief description of the system architecture and components]\n\n## License\n\n[Include license information]\n```",
+        "testStrategy": "Review documentation for completeness and accuracy. Verify installation instructions work on a clean environment. Test usage examples to ensure they work as documented. Have someone unfamiliar with the project follow the documentation to identify gaps.",
+        "priority": "low",
+        "dependencies": [
+          11,
+          12,
+          13
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 15,
+        "title": "Optimize Performance and Final Testing",
+        "description": "Optimize the system for performance and conduct final end-to-end testing",
+        "details": "Profile code to identify performance bottlenecks. Optimize face detection and audio processing for speed. Implement frame skipping or downsampling if needed. Add caching for model loading. Conduct comprehensive testing with various videos and audio files. Example optimization strategies:\n\n```python\n# Performance optimizations for face_module.py\n\n# 1. Add frame skipping\ndef process_video(self, video_path, frame_skip=2):\n    \"\"\"Process video with frame skipping for performance\"\"\"\n    # ... existing code ...\n    \n    while cap.isOpened():\n        # Skip frames\n        for _ in range(frame_skip):\n            cap.grab()\n        \n        ret, frame = cap.read()\n        if not ret:\n            break\n        \n        # ... rest of processing ...\n\n# 2. Resize frames for faster processing\nrgb_frame = cv2.cvtColor(cv2.resize(frame, (0, 0), fx=0.5, fy=0.5), cv2.COLOR_BGR2RGB)\n\n# 3. Add model caching\n_model_cache = {}\n\ndef get_model(model_name):\n    \"\"\"Get model from cache or load it\"\"\"\n    if model_name not in _model_cache:\n        # Load model\n        _model_cache[model_name] = load_model(model_name)\n    return _model_cache[model_name]\n```",
+        "testStrategy": "Measure processing speed before and after optimizations. Test with longer videos (10+ minutes) to ensure stability. Verify accuracy is maintained after optimizations. Test memory usage during extended processing. Conduct end-to-end tests with 5-10 diverse test cases.",
+        "priority": "medium",
+        "dependencies": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 16,
+        "title": "프로젝트 초기 설정 및 기본 레이아웃 구현",
+        "description": "React.js와 TypeScript를 사용하여 프로젝트를 초기화하고, 탭 네비게이션이 포함된 기본 레이아웃을 구현합니다.",
+        "details": "1. Create React App 또는 Vite를 사용하여 TypeScript 기반 프로젝트 생성\n2. Tailwind CSS 설치 및 구성\n3. 폴더 구조 설정 (components, pages, hooks, utils, types)\n4. 기본 레이아웃 컴포넌트 구현:\n   - 헤더 (로고 및 사용 가이드 링크)\n   - 3개 탭 네비게이션 (학생 분석, 교사 분석, 데이터 입력)\n   - 메인 콘텐츠 영역\n5. 라우팅 설정 (React Router)\n6. 공통 컴포넌트 생성:\n   - Button.tsx\n   - Modal.tsx\n   - Table.tsx\n7. 기본 색상 및 타이포그래피 스타일 설정 (Tailwind 구성)",
+        "testStrategy": "1. 프로젝트가 오류 없이 빌드되는지 확인\n2. 탭 네비게이션이 정상적으로 작동하는지 확인\n3. 모든 페이지 라우팅이 올바르게 작동하는지 확인\n4. 공통 컴포넌트가 정상적으로 렌더링되는지 확인\n5. 다양한 화면 크기에서 레이아웃이 적절하게 표시되는지 확인 (1366px 이상)",
+        "priority": "high",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 17,
+        "title": "차트 컴포넌트 구현",
+        "description": "Recharts 라이브러리를 사용하여 집중도 데이터 시각화를 위한 차트 컴포넌트를 구현합니다.",
+        "details": "1. Recharts 라이브러리 설치\n2. 다음 차트 컴포넌트 구현:\n   - LineChart.tsx: 집중도 추이 차트 (시간에 따른 집중도 변화)\n   - BarChart.tsx: 시간대별 집중도 분포 차트\n   - HeatMap.tsx (선택사항): 학생별 집중도 분포 히트맵\n3. 각 차트에 대한 데이터 포맷 타입 정의 (types/data.ts)\n4. 차트 호버 시 툴팁 구현\n5. 반응형 차트 설정 (화면 크기에 따른 높이 조정)\n6. 차트 색상 설정:\n   - 집중도 높음: #10B981 (Emerald Green)\n   - 집중도 낮음: #EF4444 (Red)\n   - 기본: #3B82F6 (Blue)\n7. 차트 로딩 상태 및 스켈레톤 UI 구현",
+        "testStrategy": "1. 차트가 샘플 데이터로 올바르게 렌더링되는지 확인\n2. 호버 시 툴팁이 정확한 데이터를 표시하는지 확인\n3. 다양한 화면 크기에서 차트가 적절하게 조정되는지 확인\n4. 차트 색상이 집중도 값에 따라 올바르게 적용되는지 확인\n5. 로딩 상태가 적절하게 표시되는지 확인",
+        "priority": "high",
+        "dependencies": [
+          16
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 18,
+        "title": "학생 분석 페이지 구현",
+        "description": "학생이 자신의 집중도 데이터를 분석할 수 있는 대시보드 페이지를 구현합니다.",
+        "details": "1. StudentDashboard.tsx 컴포넌트 생성\n2. 기간 선택 드롭다운 구현 (지난 7일, 지난 30일, 이번 달, 전체)\n3. 오늘의 집중도 요약 카드 구현 (평균, 최고, 최저)\n4. 집중도 추이 차트 통합 (LineChart 컴포넌트 사용)\n5. 시간대별 집중도 분포 차트 통합 (BarChart 컴포넌트 사용)\n6. 세션 목록 테이블 구현:\n   - 날짜 및 시간\n   - 집중도 (% + 변화 화살표)\n   - 학습 시간 (분 단위)\n   - 상세보기 버튼\n7. 세션 상세 모달 구현:\n   - 기본 정보 (날짜, 시간, 학습 시간)\n   - 집중도 지표 (평균, 최고, 최저)\n   - 오디오 환경 (강의 음성, 주변 소음)\n8. 기간 변경 시 차트 데이터 업데이트 로직 구현",
+        "testStrategy": "1. 기간 선택 드롭다운이 올바르게 작동하는지 확인\n2. 집중도 요약 카드가 정확한 데이터를 표시하는지 확인\n3. 차트가 선택된 기간에 따라 올바르게 업데이트되는지 확인\n4. 세션 목록 테이블이 올바르게 정렬되고 표시되는지 확인\n5. 상세보기 버튼 클릭 시 모달이 올바르게 표시되는지 확인\n6. 모달 내 데이터가 정확하게 표시되는지 확인\n7. 다양한 화면 크기에서 페이지가 적절하게 표시되는지 확인",
+        "priority": "high",
+        "dependencies": [
+          16,
+          17
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 19,
+        "title": "교사 분석 페이지 구현",
+        "description": "교사가 학급 전체의 집중도 데이터를 분석할 수 있는 대시보드 페이지를 구현합니다.",
+        "details": "1. TeacherDashboard.tsx 컴포넌트 생성\n2. 클래스 선택 및 기간 필터 드롭다운 구현\n3. 클래스 요약 정보 카드 구현 (평균 집중도, 목표 달성률, 학생 수)\n4. 클래스 집중도 추이 차트 통합 (LineChart 컴포넌트 사용)\n5. 학생별 집중도 분포 테이블 구현:\n   - 번호, 학생명, 평균 집중도, 최고값, 최저값\n   - 목표 달성 여부 표시 (체크 또는 경고 아이콘)\n6. 대안: 학생별 집중도 분포 히트맵 구현 (선택 옵션)\n7. 개별 학생 상세 분석 모달 구현:\n   - 학생 기본 정보 및 집중도 지표\n   - 시간대별 집중도 분포\n   - 최근 세션 목록\n8. 클래스 및 기간 변경 시 데이터 업데이트 로직 구현",
+        "testStrategy": "1. 클래스 선택 및 기간 필터가 올바르게 작동하는지 확인\n2. 클래스 요약 정보가 정확하게 표시되는지 확인\n3. 클래스 집중도 추이 차트가 올바르게 렌더링되는지 확인\n4. 학생별 집중도 분포 테이블이 올바르게 정렬되고 표시되는지 확인\n5. 학생 행 클릭 시 상세 분석 모달이 올바르게 표시되는지 확인\n6. 모달 내 데이터가 정확하게 표시되는지 확인\n7. 다양한 화면 크기에서 페이지가 적절하게 표시되는지 확인",
+        "priority": "high",
+        "dependencies": [
+          16,
+          17
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 20,
+        "title": "데이터 입력 페이지 구현",
+        "description": "사용자가 집중도 데이터를 업로드하거나 직접 입력할 수 있는 페이지를 구현합니다.",
+        "details": "1. DataInput.tsx 컴포넌트 생성\n2. 입력 방식 선택 라디오 버튼 구현 (JSON 파일, CSV 파일, 수동 입력)\n3. 파일 업로드 영역 구현:\n   - 드래그 앤 드롭 기능\n   - 파일 선택 버튼\n   - 지원 형식 및 최대 크기 표시\n4. 수동 입력용 텍스트 영역 구현\n5. 데이터 유효성 검사 기능 구현 (utils/dataValidation.ts):\n   - JSON/CSV 형식 유효성\n   - 필수 필드 확인\n   - 데이터 타입 확인\n   - 중복 제거\n6. 유효성 검사 결과 피드백 UI 구현\n7. 샘플 다운로드 버튼 및 기능 구현 (학생용, 교사용)\n8. 저장 및 분석 진행 버튼 구현\n9. 로딩 상태 표시 (파일 처리 중)",
+        "testStrategy": "1. 입력 방식 선택 라디오 버튼이 올바르게 작동하는지 확인\n2. 파일 업로드 영역이 드래그 앤 드롭 및 파일 선택을 올바르게 처리하는지 확인\n3. 텍스트 영역이 올바르게 작동하는지 확인\n4. 유효성 검사가 올바른 데이터는 통과시키고 잘못된 데이터는 거부하는지 확인\n5. 유효성 검사 결과 피드백이 명확하게 표시되는지 확인\n6. 샘플 다운로드 버튼이 올바른 형식의 파일을 제공하는지 확인\n7. 저장 및 분석 진행 버튼이 올바르게 작동하는지 확인\n8. 로딩 상태가 적절하게 표시되는지 확인",
+        "priority": "medium",
+        "dependencies": [
+          16
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 21,
+        "title": "데이터 관리 및 상태 관리 구현",
+        "description": "애플리케이션 전체에서 사용되는 데이터 관리 및 상태 관리 시스템을 구현합니다.",
+        "details": "1. 데이터 타입 정의 (types/data.ts):\n   - 학생 데이터 타입\n   - 교사/클래스 데이터 타입\n   - 세션 데이터 타입\n2. 데이터 변환 유틸리티 구현 (utils/dataTransform.ts):\n   - JSON/CSV 파싱\n   - 차트 데이터 포맷 변환\n   - 테이블 데이터 포맷 변환\n3. 상태 관리 설정:\n   - Context API 또는 Zustand 설정\n   - 글로벌 상태 정의 (현재 탭, 선택된 기간, 선택된 클래스 등)\n4. 커스텀 훅 구현 (hooks/):\n   - useChartData.ts: 차트 데이터 관리\n   - useSessionData.ts: 세션 데이터 관리\n   - useClassData.ts: 클래스 데이터 관리\n5. 로컬 스토리지 통합 (데이터 임시 저장)\n6. 데이터 필터링 및 정렬 기능 구현",
+        "testStrategy": "1. 데이터 타입이 올바르게 정의되었는지 확인\n2. 데이터 변환 유틸리티가 다양한 입력 형식을 올바르게 처리하는지 확인\n3. 상태 관리가 컴포넌트 간에 데이터를 올바르게 공유하는지 확인\n4. 커스텀 훅이 예상대로 작동하는지 확인\n5. 로컬 스토리지에 데이터가 올바르게 저장되고 로드되는지 확인\n6. 데이터 필터링 및 정렬 기능이 올바르게 작동하는지 확인",
+        "priority": "medium",
+        "dependencies": [
+          16
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 22,
+        "title": "반응형 디자인 및 스타일링 구현",
+        "description": "다양한 화면 크기에 대응하는 반응형 디자인과 일관된 스타일링을 구현합니다.",
+        "details": "1. Tailwind CSS 구성 파일 최적화:\n   - 색상 팔레트 설정\n   - 타이포그래피 설정\n   - 반응형 브레이크포인트 설정\n2. 공통 스타일 컴포넌트 구현:\n   - Card.tsx: 정보 카드 컴포넌트\n   - Badge.tsx: 상태 표시 배지\n   - Dropdown.tsx: 드롭다운 메뉴\n3. 반응형 레이아웃 구현:\n   - Desktop (1920px~): 최대 넓이 1200px\n   - Large Laptop (1366px~): 패딩 조정\n   - Tablet (768px-1365px): 1열 레이아웃, 테이블 축소\n4. 접근성 고려:\n   - 명도 대비 확인 (최소 4.5:1)\n   - 키보드 네비게이션 지원\n   - 포커스 인디케이터 구현\n5. 색상 맹 지원:\n   - 색상 + 기호 함께 표시\n   - 텍스트 라벨 포함\n6. 간단한 애니메이션 구현:\n   - 모달 페이드 인/아웃\n   - 호버 효과\n   - 로딩 스피너",
+        "testStrategy": "1. 다양한 화면 크기에서 레이아웃이 적절하게 조정되는지 확인\n2. 색상 팔레트가 일관되게 적용되는지 확인\n3. 타이포그래피가 일관되게 적용되는지 확인\n4. 명도 대비가 WCAG 2.1 A 기준을 충족하는지 확인\n5. 키보드 네비게이션이 올바르게 작동하는지 확인\n6. 색상 맹 사용자를 위한 대체 표시가 제공되는지 확인\n7. 애니메이션이 부드럽게 작동하는지 확인",
+        "priority": "medium",
+        "dependencies": [
+          16,
+          17,
+          18,
+          19,
+          20
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 23,
+        "title": "사용자 가이드 및 도움말 구현",
+        "description": "사용자가 애플리케이션을 효과적으로 사용할 수 있도록 가이드 및 도움말 기능을 구현합니다.",
+        "details": "1. 사용 가이드 페이지 구현:\n   - 각 탭별 사용 방법 설명\n   - 데이터 입력 방법 안내\n   - 차트 해석 방법 안내\n2. 툴팁 구현:\n   - 주요 기능에 대한 간단한 설명\n   - 아이콘 및 지표에 대한 설명\n3. 샘플 데이터 생성:\n   - 학생용 샘플 데이터\n   - 교사용 샘플 데이터\n4. 오류 메시지 및 안내 구현:\n   - 데이터 입력 오류 시 명확한 안내\n   - 빈 상태 처리 (데이터 없음)\n5. 첫 방문 사용자를 위한 간단한 튜토리얼 구현 (선택사항)",
+        "testStrategy": "1. 사용 가이드 페이지가 명확하고 이해하기 쉽게 작성되었는지 확인\n2. 툴팁이 적절한 위치에 표시되고 유용한 정보를 제공하는지 확인\n3. 샘플 데이터가 올바른 형식으로 제공되는지 확인\n4. 오류 메시지가 명확하고 해결 방법을 제시하는지 확인\n5. 빈 상태가 적절하게 처리되는지 확인\n6. 튜토리얼이 사용자를 효과적으로 안내하는지 확인",
+        "priority": "low",
+        "dependencies": [
+          16,
+          18,
+          19,
+          20
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 24,
+        "title": "테스트 및 디버깅",
+        "description": "애플리케이션의 품질을 보장하기 위한 테스트 및 디버깅을 수행합니다.",
+        "details": "1. 단위 테스트 구현:\n   - 유틸리티 함수 테스트\n   - 데이터 변환 함수 테스트\n   - 유효성 검사 함수 테스트\n2. 통합 테스트 구현:\n   - 주요 컴포넌트 렌더링 테스트\n   - 상태 관리 테스트\n3. E2E 테스트 시나리오 구현 (선택사항):\n   - 시나리오 1: 학생이 집중도 분석 보기\n   - 시나리오 2: 교사가 클래스 분석 보기\n   - 시나리오 3: 데이터 업로드\n4. 크로스 브라우저 테스트:\n   - Chrome, Firefox, Safari, Edge\n5. 성능 최적화:\n   - 불필요한 리렌더링 확인\n   - 메모리 누수 확인\n   - 번들 크기 최적화\n6. 오류 처리 및 로깅 구현",
+        "testStrategy": "1. 단위 테스트가 모든 유틸리티 함수를 커버하는지 확인\n2. 통합 테스트가 주요 컴포넌트와 상태 관리를 커버하는지 확인\n3. E2E 테스트 시나리오가 주요 사용자 흐름을 커버하는지 확인\n4. 다양한 브라우저에서 일관되게 작동하는지 확인\n5. 성능 병목 현상이 없는지 확인\n6. 오류 처리가 모든 예외 상황을 적절하게 처리하는지 확인",
+        "priority": "medium",
+        "dependencies": [
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 25,
+        "title": "배포 준비 및 문서화",
+        "description": "애플리케이션을 배포하고 개발자 및 사용자를 위한 문서를 작성합니다.",
+        "details": "1. 빌드 최적화:\n   - 코드 분할 (Code Splitting)\n   - 정적 자산 최적화\n   - 환경 변수 설정\n2. 배포 설정:\n   - Vercel 또는 Netlify 설정\n   - 또는 AWS S3 + CloudFront 설정\n3. 개발자 문서 작성:\n   - README.md 업데이트\n   - 코드 주석 추가\n   - API 및 데이터 구조 문서화\n4. 사용자 문서 작성:\n   - 사용 설명서\n   - FAQ\n5. 배포 전 체크리스트 확인:\n   - 모든 기능 테스트 완료\n   - 환경 변수 설정\n   - 빌드 최적화\n   - 기본 SEO 설정\n   - 모니터링 설정\n6. 배포 및 최종 테스트",
+        "testStrategy": "1. 빌드가 오류 없이 생성되는지 확인\n2. 최적화된 빌드의 성능이 양호한지 확인\n3. 배포 환경에서 모든 기능이 올바르게 작동하는지 확인\n4. 개발자 문서가 명확하고 완전한지 확인\n5. 사용자 문서가 이해하기 쉽고 유용한지 확인\n6. 배포 전 체크리스트의 모든 항목이 완료되었는지 확인\n7. 최종 배포된 애플리케이션이 모든 요구사항을 충족하는지 확인",
+        "priority": "medium",
+        "dependencies": [
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24
+        ],
+        "status": "pending",
+        "subtasks": []
+      }
+    ],
+    "metadata": {
+      "created": "2025-12-02T04:17:25.100Z",
+      "updated": "2025-12-02T07:11:13.934Z",
+      "description": "Tasks for master context"
+    }
+  }
+}

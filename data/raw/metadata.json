@@ -1,0 +1,111 @@
+{
+  "created": "2025-12-02T13:29:40.547947",
+  "description": "Synthetic test data for engagement detection MVP",
+  "files": [
+    {
+      "path": "audio/speech/speech_1.wav",
+      "type": "audio",
+      "category": "speech",
+      "duration": 5.0,
+      "expected_engagement": 0.9
+    },
+    {
+      "path": "audio/speech/speech_2.wav",
+      "type": "audio",
+      "category": "speech",
+      "duration": 5.0,
+      "expected_engagement": 0.9
+    },
+    {
+      "path": "audio/speech/speech_3.wav",
+      "type": "audio",
+      "category": "speech",
+      "duration": 5.0,
+      "expected_engagement": 0.9
+    },
+    {
+      "path": "audio/noise/noise_1.wav",
+      "type": "audio",
+      "category": "noise",
+      "duration": 5.0,
+      "expected_engagement": 0.3
+    },
+    {
+      "path": "audio/noise/noise_2.wav",
+      "type": "audio",
+      "category": "noise",
+      "duration": 5.0,
+      "expected_engagement": 0.3
+    },
+    {
+      "path": "audio/noise/noise_3.wav",
+      "type": "audio",
+      "category": "noise",
+      "duration": 5.0,
+      "expected_engagement": 0.3
+    },
+    {
+      "path": "audio/music/music_1.wav",
+      "type": "audio",
+      "category": "music",
+      "duration": 5.0,
+      "expected_engagement": 0.5
+    },
+    {
+      "path": "audio/music/music_2.wav",
+      "type": "audio",
+      "category": "music",
+      "duration": 5.0,
+      "expected_engagement": 0.5
+    },
+    {
+      "path": "audio/music/music_3.wav",
+      "type": "audio",
+      "category": "music",
+      "duration": 5.0,
+      "expected_engagement": 0.5
+    },
+    {
+      "path": "videos/focused/focused_1.mp4",
+      "type": "video",
+      "category": "focused",
+      "duration": 5.0,
+      "expected_engagement": 0.9
+    },
+    {
+      "path": "videos/focused/focused_2.mp4",
+      "type": "video",
+      "category": "focused",
+      "duration": 5.0,
+      "expected_engagement": 0.9
+    },
+    {
+      "path": "videos/distracted/distracted_1.mp4",
+      "type": "video",
+      "category": "distracted",
+      "duration": 5.0,
+      "expected_engagement": 0.4
+    },
+    {
+      "path": "videos/distracted/distracted_2.mp4",
+      "type": "video",
+      "category": "distracted",
+      "duration": 5.0,
+      "expected_engagement": 0.4
+    },
+    {
+      "path": "videos/sleepy/sleepy_1.mp4",
+      "type": "video",
+      "category": "sleepy",
+      "duration": 5.0,
+      "expected_engagement": 0.2
+    },
+    {
+      "path": "videos/sleepy/sleepy_2.mp4",
+      "type": "video",
+      "category": "sleepy",
+      "duration": 5.0,
+      "expected_engagement": 0.2
+    }
+  ]
+}

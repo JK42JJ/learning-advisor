@@ -1,0 +1,49 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+dev-debug.log
+
+# Dependency directories
+node_modules/
+
+# Environment variables
+.env
+
+# Editor directories and files
+.idea
+.vscode
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# OS specific
+.DS_Store
+
+# 동영상
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# 오디오
+*.mp3
+*.wav
+*.flac
+
+# 이미지
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.svg
+
+# 기타 잠재적 바이너리/업로드 제외
+*.zip
+*.tar.gz
+*.exe
